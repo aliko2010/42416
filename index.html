@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Redion V2 | Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root { --bg: #0b0b0b; --card: #141414; --red: #ff4655; --green: #00ff7f; --text: #eee; --sidebar: #111; }
+        body { margin: 0; font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+        
+        /* Sidebar & Navigation */
+        .sidebar { width: 260px; background: var(--sidebar); border-right: 1px solid #222; display: flex; flex-direction: column; padding: 25px; }
+        .nav-item { padding: 12px; margin: 5px 0; border-radius: 6px; cursor: pointer; color: #888; transition: 0.3s; display: flex; align-items: center; gap: 10px; }
+        .nav-item:hover, .nav-item.active { background: #1a1a1a; color: white; border-left: 3px solid var(--red); }
+        
+        /* Main Layout */
+        .main { flex: 1; padding: 40px; overflow-y: auto; scroll-behavior: smooth; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        
+        /* Cards */
+        .cheat-card { background: var(--card); border: 1px solid #222; border-radius: 12px; padding: 20px; margin-bottom: 25px; }
+        .cheat-img { width: 100%; height: 230px; object-fit: cover; border-radius: 8px; margin-bottom: 15px; border: 1px solid #333; }
+        .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+        .working { background: rgba(0, 255, 127, 0.1); color: var(--green); border: 1px solid var(--green); }
+        .noworking { background: rgba(255, 70, 85, 0.1); color: var(--red); border: 1px solid var(--red); }
+
+        /* Comment System */
+        .comment-box { margin-top: 20px; border-top: 1px solid #222; padding-top: 15px; }
+        .cmt { background: #1a1a1a; padding: 10px; border-radius: 6px; margin-bottom: 8px; font-size: 14px; }
+        .cmt b { color: var(--red); margin-right: 5px; }
+        .cmt-input { display: flex; gap: 10px; margin-top: 10px; }
+        
+        /* UI Elements */
+        input, select { background: #000; border: 1px solid #333; color: white; padding: 10px; border-radius: 5px; width: 100%; box-sizing: border-box; }
+        .btn { background: var(--red); color: white; border: none; padding: 10px 20px; border-radius: 5px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn:hover { opacity: 0.8; }
+        .btn-status { background: #222; border: 1px solid #444; color: #fff; padding: 5px 10px; font-size: 11px; cursor: pointer; border-radius: 4px; margin-top: 10px; margin-right: 5px; }
+        
+        #admin-panel { display: none; background: #1a0505; padding: 20px; border: 1px dashed var(--red); border-radius: 10px; margin-bottom: 40px; }
+        #auth-screen { position: fixed; inset: 0; background: rgba(0,0,0,0.98); z-index: 10000; display: flex; align-items: center; justify-content: center; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="auth-screen">
+    <div style="background:#141414; padding:40px; border-radius:15px; width:350px; text-align:center; border: 1px solid #333;">
+        <h2 id="atitle" style="color:var(--red); font-size:28px; margin-bottom:20px;">GATEWAY</h2>
+        <input type="text" id="userInp" placeholder="Username" style="margin-bottom:10px;">
+        <input type="email" id="emailInp" placeholder="Email Address" style="margin-bottom:10px;">
+        <input type="password" id="passInp" placeholder="Password" style="margin-bottom:20px;">
+        <button onclick="handleAuth()" class="btn" style="width:100%">LOGIN / REGISTER</button>
+        <p onclick="toggleAuth()" id="tlink" style="color:var(--green); cursor:pointer; font-size:13px; margin-top:15px;">Need an account? Switch to Register</p>
+    </div>
+</div>
+
+<div class="sidebar">
+    <div style="color:var(--red); font-size:24px; font-weight:900; margin-bottom:40px;">Redion</div>
+    <div class="nav-item active" onclick="showTab('all')">🔥 All Cheats</div>
+    <div class="nav-item" onclick="showTab('vip')">💎 VIP Area</div>
+    <div class="nav-item" onclick="showTab('chat')">💬 Community</div>
+    
+    <div style="margin-top:auto; padding-top:20px; border-top:1px solid #222;">
+        <div id="userDisplay" style="font-size:13px; color:#666; margin-bottom:10px;">Connecting...</div>
+        <button onclick="logout()" class="btn" style="width:100%; background:#222; font-size:12px;">LOGOUT</button>
+    </div>
+</div>
+
+<div class="main">
+    <div id="admin-panel">
+        <h3 style="margin-top:0; color:var(--red);">ADMIN CONTROL PANEL</h3>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+            <input type="text" id="newTitle" placeholder="Cheat Title">
+            <input type="text" id="newImg" placeholder="Direct Image URL">
+            <input type="text" id="newLink" placeholder="Download URL">
+            <select id="newStatus">
+                <option value="Working">Working</option>
+                <option value="No-Working">No-Working</option>
+            </select>
+        </div>
+        <button onclick="publishCheat()" class="btn" style="margin-top:15px; width:100%;">PUBLISH EXPLOIT</button>
+    </div>
+
+    <div class="header">
+        <h1 id="page-title">All Cheats</h1>
+        <span style="color:#444;">v4.0 Final Stable</span>
+    </div>
+
+    <div id="content-area"></div>
+</div>
+
+<script>
+    const S_URL = 'https://clckwtvubvvaoonfcgzp.supabase.co';
+    const S_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNsY2t3dHZ1YnZ2YW9vbmZjZ3pwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzAzMzg1MTgsImV4cCI6MjA4NTkxNDUxOH0.03QyvmciVQEMYXa24XRUlCl4WUGAtKl-4XJGYWVeWiU';
+    const client = supabase.createClient(S_URL, S_KEY);
+
+    let isLogin = true;
+    let currentUser = null;
+
+    // --- AUTHENTICATION ---
+    window.toggleAuth = () => {
+        isLogin = !isLogin;
+        document.getElementById('atitle').innerText = isLogin ? "SIGN IN" : "REGISTER";
+        document.getElementById('tlink').innerText = isLogin ? "Need an account? Switch to Register" : "Have an account? Switch to Login";
+    };
+
+    window.handleAuth = async () => {
+        const email = document.getElementById('emailInp').value;
+        const pass = document.getElementById('passInp').value;
+        const user = document.getElementById('userInp').value;
+        if(isLogin) {
+            const { error } = await client.auth.signInWithPassword({ email, password: pass });
+            if(error) alert(error.message); else location.reload();
+        } else {
+            const { error } = await client.auth.signUp({ email, password: pass, options: { data: { username: user } } });
+            if(error) alert(error.message); else alert("Check your email for confirmation!");
+        }
+    };
+
+    // --- NAVIGATION ---
+    window.showTab = (tab) => {
+        const titles = { all: "All Cheats", vip: "VIP Exclusive", chat: "Community Forum" };
+        document.getElementById('page-title').innerText = titles[tab];
+        if(tab === 'all') loadCheats();
+        else document.getElementById('content-area').innerHTML = `<p style="color:#555;">Section ${tab} is coming soon...</p>`;
+    };
+
+    // --- MAIN ENGINE ---
+    async function init() {
+        const { data: { session } } = await client.auth.getSession();
+        if(session) {
+            currentUser = session.user.user_metadata.username || session.user.email.split('@')[0];
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('userDisplay').innerText = "Logged as: " + currentUser;
+            if(currentUser === 'aliko2010') document.getElementById('admin-panel').style.display = 'block';
+            loadCheats();
+        }
+    }
+
+    window.loadCheats = async () => {
+        const { data: cheats } = await client.from('hiles_list').select('*').order('created_at', { ascending: false });
+        const area = document.getElementById('content-area');
+        area.innerHTML = "";
+
+        for(let c of cheats) {
+            const { data: cmts } = await client.from('comments').select('*').eq('cheat_id', c.id).order('created_at', { ascending: true });
+            
+            const card = document.createElement('div');
+            card.className = 'cheat-card';
+            card.innerHTML = `
+                ${c.image_url ? `<img src="${c.image_url}" class="cheat-img">` : ''}
+                <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                    <div>
+                        <h2 style="margin:0 0 5px 0">${c.title}</h2>
+                        <span class="status-badge ${c.status === 'Working' ? 'working' : 'noworking'}">${c.status}</span>
+                        ${currentUser === 'aliko2010' ? `
+                            <div style="margin-top:10px;">
+                                <button class="btn-status" onclick="updateStatus(${c.id}, 'Working')">SET WORKING</button>
+                                <button class="btn-status" onclick="updateStatus(${c.id}, 'No-Working')">SET NO-WORKING</button>
+                            </div>
+                        ` : ''}
+                    </div>
+                    <a href="${c.download_url}" target="_blank" class="btn">DOWNLOAD</a>
+                </div>
+
+                <div class="comment-box">
+                    <h4 style="margin:0 0 10px 0; color:#555; font-size:12px;">USER COMMENTS</h4>
+                    <div id="cmt-list-${c.id}">
+                        ${cmts ? cmts.map(m => `<div class="cmt"><b>${m.username}:</b> ${m.content}</div>`).join('') : ''}
+                    </div>
+                    <div class="cmt-input">
+                        <input type="text" id="inp-${c.id}" placeholder="Write a comment..." style="font-size:13px;">
+                        <button onclick="postComment(${c.id})" class="btn" style="padding:5px 15px; font-size:12px;">SEND</button>
+                    </div>
+                </div>
+            `;
+            area.appendChild(card);
+        }
+    };
+
+    window.updateStatus = async (id, stat) => {
+        await client.from('hiles_list').update({ status: stat }).eq('id', id);
+        loadCheats();
+    };
+
+    window.postComment = async (id) => {
+        const content = document.getElementById(`inp-${id}`).value;
+        if(!content) return;
+        await client.from('comments').insert([{ cheat_id: id, username: currentUser, content: content }]);
+        loadCheats();
+    };
+
+    window.publishCheat = async () => {
+        const title = document.getElementById('newTitle').value;
+        const img = document.getElementById('newImg').value;
+        const link = document.getElementById('newLink').value;
+        const stat = document.getElementById('newStatus').value;
+        await client.from('hiles_list').insert([{ title, image_url: img, download_url: link, status: stat }]);
+        location.reload();
+    };
+
+    window.logout = async () => { await client.auth.signOut(); location.reload(); };
+
+    init();
+</script>
+</body>
+</html>
